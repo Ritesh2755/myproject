@@ -1,249 +1,296 @@
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
-import Webcam from "react-webcam";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Video, Camera, AlertTriangle, Play, Square } from "lucide-react";
-import { toast } from "sonner";
+import "./LiveMonitor.css";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://127.0.0.1:8000';
+const API_URL = `${BACKEND_URL}/api`;
 
 const LiveMonitor = () => {
-  const [cameras, setCameras] = useState([]);
-  const [selectedCamera, setSelectedCamera] = useState(null);
-  const [isMonitoring, setIsMonitoring] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [monitoring, setMonitoring] = useState(false);
+  const [cameraId, setCameraId] = useState('cam_0');
+  const [videoFeedSrc, setVideoFeedSrc] = useState('');
+  const [peopleCount, setPeopleCount] = useState(0);
+  const [weaponCount, setWeaponCount] = useState(0);
   const [detections, setDetections] = useState([]);
-  const [ws, setWs] = useState(null);
-  const webcamRef = useRef(null);
-  const intervalRef = useRef(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
+  const checkInterval = useRef(null);
+  const detectionInterval = useRef(null);
+  const feedRetryInterval = useRef(null);
+  const autoStartAttempted = useRef(false);
+
+  // Check backend connection
+  const checkBackend = async () => {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3000);
+
+      const response = await axios.get(`${API_URL}/`, {
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      if (response.status === 200) {
+        setConnected(true);
+        setError('');
+        return true;
+      }
+    } catch (error) {
+      setError('');
+    }
+    setConnected(false);
+    return false;
+  };
+
+  // Probe feed
+  const probeFeed = async (id) => {
+    try {
+      const feedUrl = `${BACKEND_URL}/video_feed?camera_id=${id}&t=${Date.now()}`;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 2000);
+
+      const response = await axios.get(feedUrl, {
+        responseType: 'arraybuffer',
+        signal: controller.signal,
+        timeout: 2000,
+      });
+      clearTimeout(timeout);
+
+      if (response.status === 200 && response.data.byteLength > 50) {
+        return feedUrl;
+      }
+    } catch (error) {
+      // Feed not ready
+    }
+    return null;
+  };
+
+  // Start monitoring
+  const startMonitoring = async () => {
+    if (!connected || monitoring) return;
+
+    try {
+      setLoading(true);
+      const response = await axios.post(`${BACKEND_URL}/start_camera`, {
+        camera_index: 0,
+      });
+
+      const data = response.data;
+      if (data.error) {
+        setError(`Failed to start camera: ${data.error}`);
+        setLoading(false);
+        return;
+      }
+
+      setCameraId(data.camera_id || 'cam_0');
+      setMonitoring(true);
+      setLoading(false);
+
+      // Probe feed
+      let feedUrl = await probeFeed(data.camera_id || 'cam_0');
+      if (feedUrl) {
+        setVideoFeedSrc(feedUrl);
+      } else {
+        // Retry in background
+        feedRetryInterval.current = setInterval(async () => {
+          const url = await probeFeed(data.camera_id || 'cam_0');
+          if (url) {
+            clearInterval(feedRetryInterval.current);
+            setVideoFeedSrc(url);
+          }
+        }, 1000);
+      }
+
+      // Start polling
+      if (detectionInterval.current) clearInterval(detectionInterval.current);
+      detectionInterval.current = setInterval(pollDetections, 1000);
+      setError('');
+    } catch (error) {
+      setError(`Error: ${error.message}`);
+      setLoading(false);
+    }
+  };
+
+  // Poll detections
+  const pollDetections = async () => {
+    if (!monitoring) return;
+
+    try {
+      const response = await axios.get(`${API_URL}/get_detections`, {
+        timeout: 5000,
+      });
+
+      const data = response.data;
+      setPeopleCount(data.people_count || 0);
+
+      const weapons = (data.detections || []).filter(
+        (d) => d.detection_type === 'pistol' || d.detection_type === 'knife'
+      ).length;
+      setWeaponCount(weapons);
+
+      if (data.detections && data.detections.length > 0) {
+        setDetections(data.detections.slice(0, 15));
+      } else {
+        setDetections([]);
+      }
+    } catch (error) {
+      console.error('Poll error:', error);
+    }
+  };
+
+  // Stop monitoring
+  const stopMonitoring = async () => {
+    try {
+      await axios.post(`${BACKEND_URL}/stop_all_cameras`);
+    } catch (error) {
+      console.error('Stop error:', error);
+    }
+
+    setMonitoring(false);
+    setVideoFeedSrc('');
+    setPeopleCount(0);
+    setWeaponCount(0);
+    setDetections([]);
+
+    if (detectionInterval.current) clearInterval(detectionInterval.current);
+    if (feedRetryInterval.current) clearInterval(feedRetryInterval.current);
+  };
+
+  // Initialize
   useEffect(() => {
-    const fetchCameras = async () => {
-      try {
-        const response = await axios.get(`${API}/cameras`);
-        setCameras(response.data);
-      } catch (error) {
-        console.error("Error fetching cameras:", error);
+    checkBackend();
+    checkInterval.current = setInterval(checkBackend, 5000);
+
+    return () => {
+      if (checkInterval.current) clearInterval(checkInterval.current);
+      if (detectionInterval.current) clearInterval(detectionInterval.current);
+      if (feedRetryInterval.current) clearInterval(feedRetryInterval.current);
+      if (monitoring) {
+        axios.post(`${BACKEND_URL}/stop_all_cameras`).catch(() => {});
       }
     };
-
-    fetchCameras();
   }, []);
 
-  const startMonitoring = () => {
-    if (!selectedCamera) {
-      toast.error("Please select a camera first");
-      return;
-    }
-
-    setIsMonitoring(true);
-    toast.success("Live monitoring started");
-
-    // Connect WebSocket
-    const websocket = new WebSocket(
-      `${BACKEND_URL.replace('https', 'wss').replace('http', 'ws')}/ws/camera/${selectedCamera.id}`
-    );
-
-    websocket.onopen = () => {
-      console.log("WebSocket connected");
-    };
-
-    websocket.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-      if (data.detections && data.detections.length > 0) {
-        setDetections((prev) => [...data.detections, ...prev].slice(0, 10));
-        toast.error(`${data.detections.length} threat(s) detected!`);
-      }
-    };
-
-    websocket.onerror = (error) => {
-      console.error("WebSocket error:", error);
-      toast.error("Connection error");
-    };
-
-    setWs(websocket);
-
-    // Send frames periodically
-    const interval = setInterval(() => {
-      if (webcamRef.current && websocket.readyState === WebSocket.OPEN) {
-        const imageSrc = webcamRef.current.getScreenshot();
-        if (imageSrc) {
-          const base64Image = imageSrc.split(',')[1];
-          websocket.send(
-            JSON.stringify({
-              frame: base64Image,
-              camera_id: selectedCamera.id,
-            })
-          );
-        }
-      }
-    }, 2000); // Send frame every 2 seconds
-
-    intervalRef.current = interval;
-  };
-
-  const stopMonitoring = () => {
-    setIsMonitoring(false);
-    if (ws) {
-      ws.close();
-      setWs(null);
-    }
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    toast.info("Monitoring stopped");
-  };
-
+  // Auto-start when connected
   useEffect(() => {
-    return () => {
-      if (ws) ws.close();
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [ws]);
+    if (connected && !monitoring && !autoStartAttempted.current) {
+      autoStartAttempted.current = true;
+      startMonitoring();
+    }
+  }, [connected]);
 
   return (
-    <div className="space-y-6" data-testid="live-monitor">
-      <div>
-        <h1 className="text-4xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
-          Live Camera Monitor
-        </h1>
-        <p className="text-slate-400 mt-2">Real-time threat detection from camera feeds</p>
+    <div className="live-monitor-container">
+      {/* Status Bar */}
+      <div className="status-bar">
+        <div className={`status-badge ${connected ? 'connected' : 'disconnected'}`}>
+          <span className={`status-dot ${connected ? 'connected' : ''}`}></span>
+          {connected ? '✅ Backend Connected' : '❌ Backend Disconnected'}
+        </div>
       </div>
 
-      {/* Controls */}
-      <Card className="bg-slate-800/50 border-slate-700">
-        <CardHeader>
-          <CardTitle className="text-white">Camera Controls</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-end gap-4">
-            <div className="flex-1">
-              <label className="block text-sm text-slate-300 mb-2">Select Camera</label>
-              <Select
-                data-testid="select-camera"
-                onValueChange={(value) => {
-                  const camera = cameras.find((c) => c.id === value);
-                  setSelectedCamera(camera);
-                }}
-                disabled={isMonitoring}
-              >
-                <SelectTrigger className="bg-slate-700 border-slate-600 text-white">
-                  <SelectValue placeholder="Choose a camera" />
-                </SelectTrigger>
-                <SelectContent className="bg-slate-700 border-slate-600 text-white">
-                  {cameras.map((camera) => (
-                    <SelectItem key={camera.id} value={camera.id}>
-                      {camera.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            {!isMonitoring ? (
-              <Button
-                data-testid="start-monitoring-button"
-                onClick={startMonitoring}
-                className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600"
-              >
-                <Play className="h-4 w-4 mr-2" />
-                Start Monitoring
-              </Button>
-            ) : (
-              <Button
-                data-testid="stop-monitoring-button"
-                onClick={stopMonitoring}
-                className="bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600"
-              >
-                <Square className="h-4 w-4 mr-2" />
-                Stop Monitoring
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      {/* Error Banner */}
+      {error && (
+        <div className="error-banner">
+          <strong>⚠️ Error:</strong> {error}
+        </div>
+      )}
 
-      {/* Video Feed */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
-          <Card className="bg-slate-800/50 border-slate-700">
-            <CardHeader>
-              <CardTitle className="text-white flex items-center">
-                <Video className="h-5 w-5 mr-2" />
-                Live Feed {selectedCamera && `- ${selectedCamera.name}`}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {isMonitoring ? (
-                <div className="relative">
-                  <Webcam
-                    ref={webcamRef}
-                    data-testid="webcam-feed"
-                    audio={false}
-                    screenshotFormat="image/jpeg"
-                    className="w-full rounded-lg"
-                    videoConstraints={{
-                      width: 1280,
-                      height: 720,
-                      facingMode: "user",
-                    }}
+      {/* Controls */}
+      <div className="controls-row">
+        {!monitoring ? (
+          <button
+            className="btn btn-start"
+            onClick={startMonitoring}
+            disabled={!connected || loading}
+          >
+            ▶️ Start Monitoring
+          </button>
+        ) : (
+          <button className="btn btn-stop" onClick={stopMonitoring}>
+            ⏹️ Stop Monitoring
+          </button>
+        )}
+      </div>
+
+      {/* Main Grid */}
+      <div className="main-grid">
+        {/* Video Feed */}
+        <div className="card">
+          <div className="card-header">
+            <h2>📹 Live Camera Feed</h2>
+          </div>
+          <div className="card-body">
+            <div className="video-container">
+              {videoFeedSrc && (
+                <>
+                  <img
+                    src={videoFeedSrc}
+                    alt="Live feed"
+                    className="video-feed"
+                    decoding="async"
+                    onError={() => console.error('Video error')}
                   />
-                  <div className="absolute top-4 right-4 bg-red-500 text-white px-3 py-1 rounded-full text-sm font-semibold flex items-center space-x-2">
-                    <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
-                    <span>LIVE</span>
+                  <div className="live-badge">
+                    <span className="live-dot"></span>
+                    LIVE
+                  </div>
+                </>
+              )}
+              {!videoFeedSrc && (
+                <div className="video-placeholder">
+                  <div>📷 Ready to stream</div>
+                  <div style={{ fontSize: '0.95rem', marginTop: '10px' }}>
+                    {loading ? 'Initializing camera...' : 'Click Start to begin'}
                   </div>
                 </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-                  <Camera className="h-20 w-20 mb-4 opacity-50" />
-                  <p>Select a camera and start monitoring to view live feed</p>
-                </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+
+            {/* Stats */}
+            <div className="stats-grid">
+              <div className="stat-box people">
+                <div className="stat-value">{peopleCount}</div>
+                <div className="stat-label">👥 People</div>
+              </div>
+              <div className="stat-box weapons">
+                <div className="stat-value">{weaponCount}</div>
+                <div className="stat-label">⚠️ Weapons</div>
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Recent Detections */}
-        <div>
-          <Card className="bg-slate-800/50 border-slate-700">
-            <CardHeader>
-              <CardTitle className="text-white flex items-center">
-                <AlertTriangle className="h-5 w-5 mr-2 text-red-400" />
-                Recent Detections
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
+        {/* Detections */}
+        <div className="card">
+          <div className="card-header">
+            <h2>⚡ Recent Threats</h2>
+          </div>
+          <div className="card-body">
+            <div className="detections-list">
               {detections.length === 0 ? (
-                <div className="text-center py-8 text-slate-400">
-                  <p className="text-sm">No detections yet</p>
+                <div className="empty-state">
+                  <span>🔍</span>
+                  <p>No threats detected</p>
+                  <p style={{ fontSize: '0.95rem' }}>60% confidence threshold</p>
                 </div>
               ) : (
-                <div className="space-y-3 max-h-[500px] overflow-y-auto">
-                  {detections.map((detection, index) => (
-                    <div
-                      key={`${detection.id}-${index}`}
-                      data-testid={`live-detection-${index}`}
-                      className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg"
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-semibold text-red-400 capitalize">
-                          {detection.detection_type}
-                        </span>
-                        <span className="text-xs text-slate-400">
-                          {(detection.confidence * 100).toFixed(1)}%
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-400">
-                        {new Date(detection.timestamp).toLocaleTimeString()}
-                      </p>
+                detections.map((det, idx) => (
+                  <div key={idx} className="detection-item">
+                    <div className="detection-left">
+                      <h3>{det.detection_type}</h3>
+                      <p>{new Date(det.timestamp || Date.now()).toLocaleTimeString()}</p>
                     </div>
-                  ))}
-                </div>
+                    <div className="detection-confidence">
+                      {(det.confidence * 100).toFixed(0)}%
+                    </div>
+                  </div>
+                ))
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </div>
       </div>
     </div>

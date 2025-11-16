@@ -8,9 +8,16 @@
 
 body {
   font-family: 'Inter', sans-serif;
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-  color: #e2e8f0;
+  background: #ffffff !important;
+  color: #111827 !important;
   min-height: 100vh;
+}
+
+/* Light card defaults to make the app white-themed */
+.card, .card-header, .card-content, .Card, .card-body {
+  background: #ffffff !important;
+  color: #111827 !important;
+  border-color: #e5e7eb !important;
 }
 
 .App {

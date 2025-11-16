@@ -22,7 +22,8 @@ const Upload = () => {
     const fetchCameras = async () => {
       try {
         const response = await axios.get(`${API}/cameras`);
-        setCameras(response.data);
+        // Backend returns {cameras: [...]}, so extract the cameras array
+        setCameras(response.data?.cameras || []);
       } catch (error) {
         console.error("Error fetching cameras:", error);
       }
@@ -52,15 +53,15 @@ const Upload = () => {
       formData.append("file", file);
       
       const camera = cameras.find(c => c.id === selectedCamera);
-      if (camera) {
+      if (camera && camera.location && camera.location.lat && camera.location.lng) {
         formData.append("camera_id", camera.id);
         formData.append("camera_name", camera.name);
         formData.append("lat", camera.location.lat);
         formData.append("lng", camera.location.lng);
       } else {
-        formData.append("camera_name", "Upload");
-        formData.append("lat", "18.5204");
-        formData.append("lng", "73.8567");
+        formData.append("camera_name", camera?.name || "Upload");
+        formData.append("lat", camera?.location?.lat || "18.5204");
+        formData.append("lng", camera?.location?.lng || "73.8567");
       }
 
       const response = await axios.post(`${API}/detect/upload`, formData, {

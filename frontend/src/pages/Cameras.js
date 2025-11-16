@@ -25,7 +25,8 @@ const Cameras = () => {
   const fetchCameras = async () => {
     try {
       const response = await axios.get(`${API}/cameras`);
-      setCameras(response.data);
+      // Backend returns {cameras: [...]}, so extract the cameras array
+      setCameras(response.data?.cameras || []);
       setLoading(false);
     } catch (error) {
       console.error("Error fetching cameras:", error);
@@ -220,17 +221,21 @@ const Cameras = () => {
                     <span className="truncate">{camera.stream_url}</span>
                   </div>
                 )}
-                <div className="flex items-center space-x-2 text-sm text-slate-400">
-                  <MapPin className="h-4 w-4" />
-                  <span>
-                    {camera.location.lat.toFixed(4)}, {camera.location.lng.toFixed(4)}
-                  </span>
-                </div>
-                <div className="pt-2 border-t border-slate-700">
-                  <p className="text-xs text-slate-500">
-                    Added: {new Date(camera.created_at).toLocaleDateString()}
-                  </p>
-                </div>
+                {camera.location && camera.location.lat && camera.location.lng && (
+                  <div className="flex items-center space-x-2 text-sm text-slate-400">
+                    <MapPin className="h-4 w-4" />
+                    <span>
+                      {camera.location.lat.toFixed(4)}, {camera.location.lng.toFixed(4)}
+                    </span>
+                  </div>
+                )}
+                {camera.created_at && (
+                  <div className="pt-2 border-t border-slate-700">
+                    <p className="text-xs text-slate-500">
+                      Added: {new Date(camera.created_at).toLocaleDateString()}
+                    </p>
+                  </div>
+                )}
               </CardContent>
             </Card>
           ))}

@@ -89,25 +89,39 @@ function Navigation() {
   );
 }
 
-function App() {
+function AppContent() {
+  const location = useLocation();
+  const isLiveMonitor = location.pathname === '/live';
+
   return (
     <div className="App min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
-      <BrowserRouter>
-        <Navigation />
+      <Navigation />
+      {isLiveMonitor ? (
+        <Routes>
+          <Route path="/live" element={<LiveMonitor />} />
+        </Routes>
+      ) : (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/map" element={<MapView />} />
             <Route path="/cameras" element={<Cameras />} />
-            <Route path="/live" element={<LiveMonitor />} />
             <Route path="/upload" element={<Upload />} />
             <Route path="/detections" element={<Detections />} />
             <Route path="/blockchain" element={<Blockchain />} />
           </Routes>
         </div>
-        <Toaster position="top-right" />
-      </BrowserRouter>
+      )}
+      <Toaster position="top-right" />
     </div>
+  );
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AppContent />
+    </BrowserRouter>
   );
 }
 

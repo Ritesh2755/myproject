@@ -3,6 +3,11 @@
 # IDE and editors
 .idea/
 .vscode/
+*.swp
+*.swo
+*~
+*.sublime-project
+*.sublime-workspace
 
 # Dependencies
 node_modules/
@@ -18,6 +23,8 @@ node_modules/
 
 # Testing
 /coverage
+.pytest_cache/
+.coverage
 
 # Next.js
 /.next/
@@ -30,8 +37,10 @@ next-env.d.ts
 dist/
 dist
 
-# Environment files (comprehensive coverage)
-
+# Environment files
+.env
+.env.local
+.env.*.local
 *token.json*
 *credentials.json*
 
@@ -41,16 +50,44 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 dump.rdb
+*.log
+/tmp/
+/logs/
 
 # System files
 .DS_Store
 *.pem
+Thumbs.db
+.AppleDouble
+.LSOverride
 
 # Python
 __pycache__/
-*pyc*
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
 venv/
-.venv/
+ENV/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+pip-log.txt
+pip-delete-this-directory.txt
 
 # Development tools
 chainlit.md
@@ -64,7 +101,7 @@ chainlit.md
 # Data and databases
 agenthub/agents/youtube/db
 
-# Archive files and large assets
+# Archive files
 **/*.zip
 **/*.tar.gz
 **/*.tar
@@ -75,7 +112,33 @@ agenthub/agents/youtube/db
 
 # Build caches
 .cache/
+frontend/node_modules/.cache/
 
 # Mobile development
-android-sdk/ frontend/node_modules/.cache/default-development/0.pack
-frontend/node_modules/.cache/default-development/0.pack
+android-sdk/
+
+# Project specific
+/backend/__pycache__/
+/backend/.pytest_cache/
+/frontend/node_modules/
+/frontend/build/
+/uploads/
+/detections/
+*.pt
+test_result.md
+RUN_COMPLETE.md
+RUN.md
+CRASH_FIX_SUMMARY.md
+fix_connection.sh
+backend_fix.log
+start_server.sh
+live_monitor.html
+index.html
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+*~
+.DS_Store
+
