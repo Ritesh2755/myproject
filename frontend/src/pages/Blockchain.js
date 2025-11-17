@@ -88,10 +88,7 @@ const Blockchain = () => {
                         <span className="text-slate-500">Type:</span>{' '}
                         <span className="text-white capitalize">{block.data.detection_type}</span>
                       </p>
-                      <p className="text-slate-400">
-                        <span className="text-slate-500">Camera:</span>{' '}
-                        <span className="text-white">{block.data.camera_name}</span>
-                      </p>
+                      {/* Camera removed from blockchain UI */}
                       <p className="text-slate-400">
                         <span className="text-slate-500">Confidence:</span>{' '}
                         <span className="text-white">{(block.data.confidence * 100).toFixed(1)}%</span>

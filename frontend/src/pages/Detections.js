@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, MapPin, Camera, CheckCircle2, Shield } from "lucide-react";
+import { AlertTriangle, MapPin, CheckCircle2, Shield } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -112,10 +112,7 @@ const Detections = () => {
                 )}
 
                 <div className="space-y-2 text-sm">
-                  <div className="flex items-center space-x-2 text-slate-400">
-                    <Camera className="h-4 w-4" />
-                    <span>{detection.camera_name}</span>
-                  </div>
+                  {/* Camera information removed */}
                   <div className="flex items-center space-x-2 text-slate-400">
                     <MapPin className="h-4 w-4" />
                     <span>
@@ -196,10 +193,7 @@ const Detections = () => {
                       <span className="text-slate-500">Type:</span>{' '}
                       <span className="text-white capitalize">{selectedDetection.detection_type}</span>
                     </p>
-                    <p className="text-slate-400">
-                      <span className="text-slate-500">Camera:</span>{' '}
-                      <span className="text-white">{selectedDetection.camera_name}</span>
-                    </p>
+                    {/* Camera info removed from verification details */}
                     <p className="text-slate-400">
                       <span className="text-slate-500">Confidence:</span>{' '}
                       <span className="text-white">{(selectedDetection.confidence * 100).toFixed(1)}%</span>

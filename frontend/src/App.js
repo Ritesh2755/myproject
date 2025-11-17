@@ -4,40 +4,29 @@ import { BrowserRouter, Routes, Route, Link, useLocation } from "react-router-do
 import axios from "axios";
 import Dashboard from "./pages/Dashboard";
 import MapView from "./pages/MapView";
-import Cameras from "./pages/Cameras";
 import Detections from "./pages/Detections";
-import LiveMonitor from "./pages/LiveMonitor";
 import Upload from "./pages/Upload";
 import Blockchain from "./pages/Blockchain";
+import LiveMonitoring from "./pages/LiveMonitoring";
 import { Toaster } from "./components/ui/sonner";
-import { Shield, Video, Map, Camera, Upload as UploadIcon, Link2, AlertCircle } from "lucide-react";
+import { Shield, Map, Upload as UploadIcon, Link2, AlertCircle, Video } from "lucide-react";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+// Flask backend URL
+const FLASK_URL = "http://localhost:5002";
 
 function Navigation() {
   const location = useLocation();
   const [detectionCount, setDetectionCount] = useState(0);
 
   useEffect(() => {
-    const fetchDetections = async () => {
-      try {
-        const response = await axios.get(`${API}/detections`);
-        setDetectionCount(response.data.length);
-      } catch (error) {
-        console.error("Error fetching detections:", error);
-      }
-    };
-
-    fetchDetections();
-    const interval = setInterval(fetchDetections, 10000);
-    return () => clearInterval(interval);
+    // Detection count is now managed by Flask backend
+    // This is kept for UI consistency but won't fetch from old API
+    setDetectionCount(0);
   }, []);
 
   const navItems = [
     { path: "/", label: "Dashboard", icon: Shield },
     { path: "/map", label: "Map View", icon: Map },
-    { path: "/cameras", label: "Cameras", icon: Camera },
     { path: "/live", label: "Live Monitor", icon: Video },
     { path: "/upload", label: "Upload", icon: UploadIcon },
     { path: "/detections", label: "Detections", icon: AlertCircle },
@@ -91,27 +80,20 @@ function Navigation() {
 
 function AppContent() {
   const location = useLocation();
-  const isLiveMonitor = location.pathname === '/live';
 
   return (
     <div className="App min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
       <Navigation />
-      {isLiveMonitor ? (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Routes>
-          <Route path="/live" element={<LiveMonitor />} />
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/map" element={<MapView />} />
+          <Route path="/live" element={<LiveMonitoring />} />
+          <Route path="/upload" element={<Upload />} />
+          <Route path="/detections" element={<Detections />} />
+          <Route path="/blockchain" element={<Blockchain />} />
         </Routes>
-      ) : (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/map" element={<MapView />} />
-            <Route path="/cameras" element={<Cameras />} />
-            <Route path="/upload" element={<Upload />} />
-            <Route path="/detections" element={<Detections />} />
-            <Route path="/blockchain" element={<Blockchain />} />
-          </Routes>
-        </div>
-      )}
+      </div>
       <Toaster position="top-right" />
     </div>
   );

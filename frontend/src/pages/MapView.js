@@ -35,22 +35,21 @@ const detectionIcon = new L.Icon({
 const MapView = () => {
   const [policeStations, setPoliceStations] = useState([]);
   const [detections, setDetections] = useState([]);
-  const [cameras, setCameras] = useState([]);
+  // cameras UI removed per project configuration
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [stationsRes, detectionsRes, camerasRes] = await Promise.all([
+        const [stationsRes, detectionsRes] = await Promise.all([
           axios.get(`${API}/police-stations`),
           axios.get(`${API}/detections`),
-          axios.get(`${API}/cameras`),
         ]);
 
         setPoliceStations(stationsRes.data || []);
         setDetections(detectionsRes.data || []);
         // Backend returns {cameras: [...]}, so extract the cameras array
-        setCameras(camerasRes.data?.cameras || []);
+        // cameras removed
         setLoading(false);
       } catch (error) {
         console.error("Error fetching map data:", error);
@@ -88,10 +87,7 @@ const MapView = () => {
               <div className="w-4 h-4 bg-red-500 rounded-full"></div>
               <span className="text-slate-300">Detections ({detections.length})</span>
             </div>
-            <div className="flex items-center space-x-2">
-              <div className="w-4 h-4 bg-green-500 rounded-full"></div>
-              <span className="text-slate-300">Cameras ({cameras.length})</span>
-            </div>
+            {/* Cameras removed from map UI */}
           </div>
         </CardContent>
       </Card>
@@ -141,9 +137,7 @@ const MapView = () => {
                             <AlertTriangle className="h-4 w-4 text-red-500" />
                             <strong className="capitalize">{detection.detection_type}</strong>
                           </div>
-                          <p className="text-gray-700 mb-1">
-                            <strong>Camera:</strong> {detection.camera_name}
-                          </p>
+                          {/* Camera name removed */}
                           <p className="text-gray-700 mb-1">
                             <strong>Confidence:</strong> {(detection.confidence * 100).toFixed(1)}%
                           </p>
@@ -161,30 +155,7 @@ const MapView = () => {
                   </React.Fragment>
                 ))}
 
-                {/* Cameras - only show cameras with location data */}
-                {cameras
-                  .filter(camera => camera.location && camera.location.lat && camera.location.lng)
-                  .map((camera) => (
-                    <Marker
-                      key={camera.id}
-                      position={[camera.location.lat, camera.location.lng]}
-                    >
-                      <Popup>
-                        <div className="text-sm">
-                          <div className="flex items-center space-x-2 mb-2">
-                            <MapPin className="h-4 w-4 text-green-500" />
-                            <strong>{camera.name}</strong>
-                          </div>
-                          <p className="text-gray-700 mb-1">
-                            <strong>Status:</strong> <span className="text-green-600">{camera.status || (camera.active ? 'Active' : 'Inactive')}</span>
-                          </p>
-                          <p className="text-gray-600 text-xs">
-                            {camera.location.lat.toFixed(4)}, {camera.location.lng.toFixed(4)}
-                          </p>
-                        </div>
-                      </Popup>
-                    </Marker>
-                  ))}
+                {/* Camera markers removed */}
               </MapContainer>
             )}
           </div>

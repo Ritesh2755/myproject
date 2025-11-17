@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Shield, Camera, AlertTriangle, Link2, TrendingUp, MapPin } from "lucide-react";
+import { Shield, AlertTriangle, Link2, TrendingUp, MapPin } from "lucide-react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
 const Dashboard = () => {
   const [stats, setStats] = useState({
-    cameras: 0,
     detections: 0,
     blockchain: 0,
     recentDetections: [],
@@ -18,14 +17,11 @@ const Dashboard = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [cameras, detections, blockchain] = await Promise.all([
-          axios.get(`${API}/cameras`),
+        const [detections, blockchain] = await Promise.all([
           axios.get(`${API}/detections`),
           axios.get(`${API}/blockchain`),
         ]);
-
         setStats({
-          cameras: cameras.data.length,
           detections: detections.data.length,
           blockchain: blockchain.data.length,
           recentDetections: detections.data.slice(0, 5),
@@ -42,14 +38,7 @@ const Dashboard = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const statCards = [
-    {
-      title: "Active Cameras",
-      value: stats.cameras,
-      icon: Camera,
-      color: "from-blue-500 to-cyan-500",
-      testId: "stat-cameras"
-    },
+    const statCards = [
     {
       title: "Total Detections",
       value: stats.detections,
@@ -118,7 +107,7 @@ const Dashboard = () => {
             <AlertTriangle className="h-5 w-5 mr-2 text-red-400" />
             Recent Detections
           </CardTitle>
-          <CardDescription className="text-slate-400">Latest threat detections from all cameras</CardDescription>
+          <CardDescription className="text-slate-400">Latest threat detections</CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -144,7 +133,7 @@ const Dashboard = () => {
                   <div className="flex-1">
                     <h4 className="font-semibold text-white capitalize">{detection.detection_type}</h4>
                     <p className="text-sm text-slate-400">
-                      Camera: {detection.camera_name} | Confidence: {(detection.confidence * 100).toFixed(1)}%
+                              Confidence: {(detection.confidence * 100).toFixed(1)}%
                     </p>
                   </div>
                   <div className="text-right">
